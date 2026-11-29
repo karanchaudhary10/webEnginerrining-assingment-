@@ -16,6 +16,10 @@ export class UsersController {
     res.json({ data: await this.usersService.getById(req.params.id) });
   };
 
+  getMe = async (req, res) => {
+    res.json({ data: await this.usersService.getById(req.user.id) });
+  };
+
   create = async (req, res) => {
     const user = await this.usersService.create(req.body);
     res.status(201).location(`${req.baseUrl}/${user.id}`).json({ data: user });

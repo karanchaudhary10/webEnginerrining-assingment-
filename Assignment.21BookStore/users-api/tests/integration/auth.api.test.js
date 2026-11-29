@@ -110,15 +110,23 @@ describe('Auth API', () => {
   });
 
   describe('POST /logout', () => {
-    it('204, clears the cookie, and the refresh token stops working', async () => {
+    it('requires an access token and revokes both tokens', async () => {
       const register = await request(app).post(`${AUTH}/register`).send(SITA);
       const cookie = register.headers['set-cookie'][0].split(';')[0];
+      const token = register.body.data.accessToken;
 
-      const res = await request(app).post(`${AUTH}/logout`).set('Cookie', cookie);
+      const missingToken = await request(app).post(`${AUTH}/logout`).set('Cookie', cookie);
+      expect(missingToken.status).toBe(401);
+
+      const res = await request(app)
+        .post(`${AUTH}/logout`)
+        .set('Cookie', cookie)
+        .set(bearer(token));
       expect(res.status).toBe(204);
       expect(res.headers['set-cookie'][0]).toMatch(/refresh_token=;/);
 
       expect((await request(app).post(`${AUTH}/refresh`).set('Cookie', cookie)).status).toBe(401);
+      expect((await request(app).get(`${AUTH}/me`).set(bearer(token))).status).toBe(401);
     });
   });
 

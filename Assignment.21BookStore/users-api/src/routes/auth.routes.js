@@ -10,7 +10,7 @@ export function createAuthRouter({ authController: c, authenticate, authRateLimi
   router.post('/register', authRateLimit, validateBody(createUserSchema), c.register);
   router.post('/login', authRateLimit, validateBody(loginSchema), c.login);
   router.post('/refresh', verifyOrigin, c.refresh); // cookie-authenticated → CSRF check
-  router.post('/logout', verifyOrigin, c.logout);
+  router.post('/logout', verifyOrigin, authenticate, c.logout);
   router.get('/github', c.githubStart);
   router.get('/github/callback', c.githubCallback);
 
