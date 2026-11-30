@@ -14,6 +14,7 @@ export function createUsersRouter({ usersController: c, avatarController: a, aut
 
   router.get('/',           requireRole('admin'),                                    c.list);
   router.post('/',          requireRole('admin'), validateBody(createUserSchema),    c.create);
+  router.get('/me',                                                                  c.getMe);
   router.get('/:id',        requirePermission('users:read'),                         c.getById);
   router.patch('/:id',      requirePermission('users:update'), validateBody(updateUserSchema), c.update);
   router.patch('/:id/role', requireRole('admin'), validateBody(changeRoleSchema),    c.changeRole);

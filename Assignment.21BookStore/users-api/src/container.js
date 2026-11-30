@@ -1,6 +1,6 @@
 import { config } from './config/env.js';
 import { createPool } from './db/pool.js';
-
+import {createRedis} from './redis.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { AvatarController } from './controllers/avatar.controller.js';
 import { UsersController } from './controllers/users.controller.js';
@@ -28,6 +28,7 @@ import { UsersService } from './services/users.service.js';
 
 import { LocalDiskStorage } from './storage/local-disk.storage.js';
 import { S3Storage } from './storage/s3.storage.js';
+// import { Redis } from 'ioredis';
 
 function createStorage(uploads) {
   if (uploads.driver === 's3') {
@@ -43,6 +44,7 @@ function createStorage(uploads) {
 export function createContainer(overrides = {}) {
   // D.1
   const pool = overrides.pool ?? createPool();
+const redis = overrides.redis ?? createRedis();
 
   const usersRepository =
     overrides.usersRepository ??
@@ -50,7 +52,7 @@ export function createContainer(overrides = {}) {
 
   const refreshTokensRepository =
     overrides.refreshTokensRepository ??
-    new RefreshTokensRepository();
+    new RefreshTokensRepository(redis);
 
   const usersService =
     overrides.usersService ??
@@ -59,14 +61,16 @@ export function createContainer(overrides = {}) {
       verify: overrides.verifyPassword,
     });
 
-  const tokenService =
-    new TokenService(
-      refreshTokensRepository,
-      {
-        ...config.auth,
-        ...overrides.auth,
-      },
-    );
+ const tokenService =
+  overrides.tokenService ??
+  new TokenService(
+    refreshTokensRepository,
+    redis,
+    {
+      ...config.auth,
+      ...overrides.auth,
+    },
+  );
 
   const authService =
     new AuthService(
@@ -112,7 +116,7 @@ export function createContainer(overrides = {}) {
   return {
     // D.1
     pool,
-
+    redis,
     usersRepository,
     refreshTokensRepository,
 

@@ -19,7 +19,15 @@ describe('Users API with RBAC + ABAC', () => {
 
   it('401 for every /users route without a token', async () => {
     expect((await request(app).get(USERS)).status).toBe(401);
+    expect((await request(app).get(`${USERS}/me`)).status).toBe(401);
     expect((await request(app).get(`${USERS}/${sita.user.id}`)).status).toBe(401);
+  });
+
+  it('GET /users/me returns the authenticated user', async () => {
+    const res = await request(app).get(`${USERS}/me`).set(bearer(sita.token));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.id).toBe(sita.user.id);
   });
 
   describe('RBAC: admin-only routes', () => {
