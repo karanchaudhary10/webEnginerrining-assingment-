@@ -1,37 +1,37 @@
-import { config } from './config/env.js';
-import { createPool } from './db/pool.js';
-import {createRedis} from './redis.js';
-import { AuthController } from './controllers/auth.controller.js';
-import { AvatarController } from './controllers/avatar.controller.js';
-import { UsersController } from './controllers/users.controller.js';
+import { config } from "./config/env.js";
+import { createPrisma } from "./db/prisma.js";
+import { createRedis } from "./redis.js";
+import { AuthController } from "./controllers/auth.controller.js";
+import { AvatarController } from "./controllers/avatar.controller.js";
+import { UsersController } from "./controllers/users.controller.js";
 
-import { createAuthenticate } from './middleware/authenticate.js';
+import { createAuthenticate } from "./middleware/authenticate.js";
 import {
   apiRateLimit,
   authRateLimit,
   corsPolicy,
   securityHeaders,
   verifyOrigin,
-} from './middleware/security.js';
+} from "./middleware/security.js";
 
-import { createImageUpload } from './middleware/upload.js';
+import { createImageUpload } from "./middleware/upload.js";
 
-import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
-import { UsersRepository } from './repositories/users.repository.js';
+import { RefreshTokensRepository } from "./repositories/refresh-tokens.repository.js";
+import { UsersRepository } from "./repositories/users.repository.js";
 
-import { AuthService } from './services/auth.service.js';
-import { AvatarService } from './services/avatar.service.js';
-import { GithubOAuthClient } from './services/github-oauth.client.js';
-import { ImageService } from './services/image.service.js';
-import { TokenService } from './services/token.service.js';
-import { UsersService } from './services/users.service.js';
+import { AuthService } from "./services/auth.service.js";
+import { AvatarService } from "./services/avatar.service.js";
+import { GithubOAuthClient } from "./services/github-oauth.client.js";
+import { ImageService } from "./services/image.service.js";
+import { TokenService } from "./services/token.service.js";
+import { UsersService } from "./services/users.service.js";
 
-import { LocalDiskStorage } from './storage/local-disk.storage.js';
-import { S3Storage } from './storage/s3.storage.js';
+import { LocalDiskStorage } from "./storage/local-disk.storage.js";
+import { S3Storage } from "./storage/s3.storage.js";
 // import { Redis } from 'ioredis';
 
 function createStorage(uploads) {
-  if (uploads.driver === 's3') {
+  if (uploads.driver === "s3") {
     return new S3Storage(config.s3);
   }
 
@@ -43,16 +43,16 @@ function createStorage(uploads) {
 
 export function createContainer(overrides = {}) {
   // D.1
-  const pool = overrides.pool ?? createPool();
-const redis = overrides.redis ?? createRedis();
+  // const pool = overrides.pool ?? createPool();
+  const prisma = overrides.prisma ?? createPrisma();
+  const redis = overrides.redis ?? createRedis();
 
   const usersRepository =
     overrides.usersRepository ??
-    new UsersRepository(pool);
-
+    // new UsersRepository(pool);
+    new UsersRepository(prisma);
   const refreshTokensRepository =
-    overrides.refreshTokensRepository ??
-    new RefreshTokensRepository(redis);
+    overrides.refreshTokensRepository ?? new RefreshTokensRepository(redis);
 
   const usersService =
     overrides.usersService ??
@@ -61,52 +61,40 @@ const redis = overrides.redis ?? createRedis();
       verify: overrides.verifyPassword,
     });
 
- const tokenService =
-  overrides.tokenService ??
-  new TokenService(
-    refreshTokensRepository,
-    redis,
-    {
+  const tokenService =
+    overrides.tokenService ??
+    new TokenService(refreshTokensRepository, redis, {
       ...config.auth,
       ...overrides.auth,
+    });
+
+  const authService = new AuthService(usersService, tokenService);
+
+  const githubClient = new GithubOAuthClient(
+    {
+      ...config.github,
+      ...overrides.github,
+    },
+    {
+      fetch: overrides.fetch,
     },
   );
-
-  const authService =
-    new AuthService(
-      usersService,
-      tokenService,
-    );
-
-  const githubClient =
-    new GithubOAuthClient(
-      {
-        ...config.github,
-        ...overrides.github,
-      },
-      {
-        fetch: overrides.fetch,
-      },
-    );
 
   const uploads = {
     ...config.uploads,
     ...overrides.uploads,
   };
 
-  const storage =
-    overrides.storage ??
-    createStorage(uploads);
+  const storage = overrides.storage ?? createStorage(uploads);
 
-  const avatarService =
-    new AvatarService(
-      usersService,
-      new ImageService(),
-      storage,
-      {
-        maxBytes: uploads.maxBytes,
-      },
-    );
+  const avatarService = new AvatarService(
+    usersService,
+    new ImageService(),
+    storage,
+    {
+      maxBytes: uploads.maxBytes,
+    },
+  );
 
   const security = {
     ...config.security,
@@ -115,7 +103,8 @@ const redis = overrides.redis ?? createRedis();
 
   return {
     // D.1
-    pool,
+    // pool,
+    prisma,
     redis,
     usersRepository,
     refreshTokensRepository,
@@ -125,58 +114,34 @@ const redis = overrides.redis ?? createRedis();
     authService,
     githubClient,
 
-    authenticate:
-      createAuthenticate(tokenService),
+    authenticate: createAuthenticate(tokenService),
 
-    usersController:
-      new UsersController(usersService),
+    usersController: new UsersController(usersService),
 
-    authController:
-      new AuthController(
-        authService,
-        usersService,
-        githubClient,
-      ),
+    authController: new AuthController(authService, usersService, githubClient),
 
     storage,
     uploads,
 
     avatarService,
 
-    avatarController:
-      new AvatarController(
-        avatarService,
-      ),
+    avatarController: new AvatarController(avatarService),
 
-    avatarUpload:
-      createImageUpload({
-        fieldName: 'avatar',
-        maxBytes: uploads.maxBytes,
-      }),
+    avatarUpload: createImageUpload({
+      fieldName: "avatar",
+      maxBytes: uploads.maxBytes,
+    }),
 
     security,
 
-    securityHeaders:
-      securityHeaders(),
+    securityHeaders: securityHeaders(),
 
-    corsPolicy:
-      corsPolicy(
-        security.corsOrigins,
-      ),
+    corsPolicy: corsPolicy(security.corsOrigins),
 
-    verifyOrigin:
-      verifyOrigin(
-        security.corsOrigins,
-      ),
+    verifyOrigin: verifyOrigin(security.corsOrigins),
 
-    apiRateLimit:
-      apiRateLimit(
-        security.apiRateLimit,
-      ),
+    apiRateLimit: apiRateLimit(security.apiRateLimit),
 
-    authRateLimit:
-      authRateLimit(
-        security.authRateLimit,
-      ),
+    authRateLimit: authRateLimit(security.authRateLimit),
   };
 }
