@@ -4,13 +4,33 @@ import { createContainer } from './container.js';
 import { bootstrapAdmin } from './data/bootstrap-admin.js';
 
 const container = createContainer();
-await bootstrapAdmin(container.usersService, config.admin);
+
+// Prisma migrations are applied via CLI:
+// npm run db:migrate
+// Do not run migrations automatically on every app startup.
+
+await bootstrapAdmin(
+  container.usersService,
+  config.admin,
+);
+
 const app = createApp(container);
 
-const server = app.listen(config.port, config.host, () => {
-  console.log(`👤 Users API on http://${config.host}:${config.port} (${config.env}, pid ${process.pid})`);
-  if (!container.githubClient.isConfigured) console.log('ℹ️  GitHub login disabled (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET not set)');
-});
+const server = app.listen(
+  config.port,
+  config.host,
+  () => {
+    console.log(
+      `👤 Users API on http://${config.host}:${config.port} (${config.env}, pid ${process.pid})`,
+    );
+
+    if (!container.githubClient.isConfigured) {
+      console.log(
+        'ℹ️  GitHub login disabled (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET not set)',
+      );
+    }
+  },
+);
 
 async function shutdown(signal) {
   console.log(`${signal} received — shutting down`);
@@ -18,8 +38,9 @@ async function shutdown(signal) {
   server.close();
 
   try {
-    await container.pool.end();
+    await container.prisma.$disconnect();
     await container.redis.quit();
+
     process.exit(0);
   } catch (err) {
     console.error('Shutdown failed:', err);

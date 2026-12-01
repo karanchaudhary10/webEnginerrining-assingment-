@@ -11,7 +11,10 @@
     "db:up": "docker compose -f docker/docker-compose.yml up -d",
     "db:down": "docker compose -f docker/docker-compose.yml down",
     "db:psql": "docker compose -f docker/docker-compose.yml exec postgres psql -U users -d users_api",
-    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js"
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "postinstall": "prisma generate"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +23,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1172.0",
     "@aws-sdk/s3-request-presigner": "^3.1172.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.5",
@@ -34,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "prisma": "^7.10.1",
     "supertest": "^7.3.2",
     "vitest": "^5.1.0"
   }
