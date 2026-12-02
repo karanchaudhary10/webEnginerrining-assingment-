@@ -14,6 +14,13 @@ export default defineConfig({
     }),
   ],
 
+   preview: {
+    headers: {
+      'Cache-Control': 'no-cache',
+    },
+  },
+
+
   build: {
     sourcemap: true,
     chunkSizeWarningLimit: 250,
