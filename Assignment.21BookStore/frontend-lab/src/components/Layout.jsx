@@ -10,36 +10,25 @@ export default function Layout() {
     <>
       <header className="border-b border-line bg-surface">
         <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 p-4">
-          <span className="mr-auto text-lg font-semibold">
-            frontend-lab
-          </span>
+          <span className="mr-auto text-lg font-semibold">frontend-lab</span>
 
           <NavLink
             to="/users"
             className="text-muted hover:text-fg"
+            onMouseEnter={() => import("../pages/Users.jsx")}
           >
             Users
           </NavLink>
-
-          <button
-            onClick={toggle}
-            className="rounded border px-3 py-1"
-          >
+          <button onClick={toggle} className="rounded border px-3 py-1">
             {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
           </button>
 
           {user ? (
-            <button
-              onClick={logout}
-              className="rounded border px-3 py-1"
-            >
+            <button onClick={logout} className="rounded border px-3 py-1">
               Logout
             </button>
           ) : (
-            <NavLink
-              to="/login"
-              className="rounded border px-3 py-1"
-            >
+            <NavLink to="/login" className="rounded border px-3 py-1">
               Login
             </NavLink>
           )}
