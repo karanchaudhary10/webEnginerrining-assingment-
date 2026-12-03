@@ -2,18 +2,18 @@ import request from 'supertest';
 import { afterAll } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
-import { resetTestDb } from './setup/postgres.js';
+import { resetTestDb } from './setup/prisma.js';
 
 // Fast fake password hashing so tests don't spend ~50 ms per scrypt call.
 export const fakeHash = async (plain) => `fake:${plain}`;
 export const fakeVerify = async (plain, stored) => stored === `fake:${plain}`;
 
-let testPoolPromise;
+let testPrismaPromise;
 
 afterAll(async () => {
-  if (testPoolPromise) {
-    await (await testPoolPromise).end();
-    testPoolPromise = undefined;
+  if (testPrismaPromise) {
+    await (await testPrismaPromise).$disconnect();
+    testPrismaPromise = undefined;
   }
 });
 
@@ -21,17 +21,17 @@ export const ADMIN = { firstName: 'Aarav', lastName: 'Sharma', email: 'admin@exa
 export const SITA = { firstName: 'Sita', lastName: 'Gurung', email: 'sita@example.com', password: 'Secret123' };
 export const RAM = { firstName: 'Ram', lastName: 'Thapa', email: 'ram@example.com', password: 'Secret456' };
 
-// Each test file gets its own test pool; tests within it reuse the migrated schema.
+// Each test file gets its own Prisma client; tests reuse the migrated schema.
 export async function buildTestApp(overrides = {}) {
-  testPoolPromise ??= resetTestDb();
-  const pool = await testPoolPromise;
-  await pool.query('TRUNCATE users CASCADE');
+  testPrismaPromise ??= resetTestDb();
+  const prisma = await testPrismaPromise;
+  await prisma.user.deleteMany();
 
   const container = createContainer({
     hashPassword: fakeHash,
     verifyPassword: fakeVerify,
     ...overrides,
-    pool,
+    prisma,
   });
   const admin = await container.usersService.create(ADMIN, { role: 'admin' });
   return { app: createApp(container), container, admin };

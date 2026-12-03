@@ -16,6 +16,7 @@ function mapUser(user) {
     role: user.role,
     passwordHash: user.passwordHash,
     githubId: user.githubId,
+    avatar: user.avatar ?? null,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };

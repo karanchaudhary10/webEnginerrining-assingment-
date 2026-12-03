@@ -22,6 +22,7 @@ model User {
   role         Role      @default(customer)
   passwordHash String?   @map("password_hash")
   githubId     String?   @map("github_id")
+  avatar       Json?     @db.JsonB
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
