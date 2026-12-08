@@ -22,6 +22,7 @@ model User {
   role         Role      @default(customer)
   passwordHash String?   @map("password_hash")
   githubId     String?   @map("github_id")
+  avatar       Json?     @db.JsonB
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
@@ -30,4 +31,16 @@ model User {
   @@index([role])
  
   @@map("users")
+}
+
+model DomainEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  type        String
+  aggregateId String   @map("aggregate_id") @db.Uuid
+  payload     Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([aggregateId, createdAt])
+  @@index([type, createdAt])
+  @@map("domain_events")
 }

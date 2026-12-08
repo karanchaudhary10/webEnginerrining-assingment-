@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RefreshTokensRepository } from '../../src/repositories/refresh-tokens.repository.js';
@@ -12,26 +13,74 @@ const OPTIONS = {
 };
 const user = { id: 'user-1', role: 'customer' };
 
+function createMemoryRedis() {
+  const values = new Map();
+  const sets = new Map();
+
+  const redis = {
+    async set(key, value) {
+      values.set(key, value);
+      return 'OK';
+    },
+    async get(key) {
+      return values.get(key) ?? null;
+    },
+    async sadd(key, value) {
+      if (!sets.has(key)) sets.set(key, new Set());
+      sets.get(key).add(value);
+      return 1;
+    },
+    async smembers(key) {
+      return [...(sets.get(key) ?? [])];
+    },
+    async expire() {
+      return 1;
+    },
+    async ttl(key) {
+      return values.has(key) ? 60 : -2;
+    },
+    async exists(key) {
+      return values.has(key) ? 1 : 0;
+    },
+    pipeline() {
+      const operations = [];
+      const pipeline = {};
+      for (const method of ['set', 'sadd', 'expire']) {
+        pipeline[method] = (...args) => {
+          operations.push(() => redis[method](...args));
+          return pipeline;
+        };
+      }
+      pipeline.exec = async () => Promise.all(operations.map((operation) => operation()));
+      return pipeline;
+    },
+  };
+
+  return redis;
+}
+
 describe('TokenService', () => {
   let repo;
   let tokens;
+  let redis;
 
   beforeEach(() => {
-    repo = new RefreshTokensRepository();
-    tokens = new TokenService(repo, OPTIONS);
+    redis = createMemoryRedis();
+    repo = new RefreshTokensRepository(redis);
+    tokens = new TokenService(repo, redis, OPTIONS);
   });
 
   describe('access tokens (JWT)', () => {
     it('round-trips id and role', () => {
       const token = tokens.signAccessToken(user);
-      expect(tokens.verifyAccessToken(token)).toEqual({ id: 'user-1', role: 'customer' });
+      expect(tokens.verifyAccessToken(token)).toMatchObject({ id: 'user-1', role: 'customer' });
     });
 
     it('contains sub, role, iss, aud, exp — and nothing secret', () => {
       const payload = jwt.decode(tokens.signAccessToken(user)); // decode WITHOUT verifying: anyone can do this!
       expect(payload).toMatchObject({ sub: 'user-1', role: 'customer', iss: 'users-api', aud: 'users-api' });
       expect(payload.exp - payload.iat).toBe(900);
-      expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'role', 'sub']);
+      expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'jti', 'role', 'sub']);
     });
 
     it('rejects a token signed with a different secret', () => {
@@ -61,7 +110,8 @@ describe('TokenService', () => {
   describe('refresh tokens', () => {
     it('stores only a SHA-256 hash, never the token itself', async () => {
       const { token } = await tokens.issueRefreshToken('user-1');
-      const [row] = await repo.findAll();
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const row = await repo.findByHash(tokenHash);
       expect(row.tokenHash).toMatch(/^[0-9a-f]{64}$/);
       expect(JSON.stringify(row)).not.toContain(token);
     });
@@ -72,7 +122,8 @@ describe('TokenService', () => {
 
       expect(userId).toBe('user-1');
       expect(second.token).not.toBe(first.token);
-      const old = await repo.findById(first.id);
+      const oldHash = createHash('sha256').update(first.token).digest('hex');
+      const old = await repo.findByHash(oldHash);
       expect(old.revokedAt).not.toBeNull();
       expect(old.replacedBy).toBe(second.id);
     });
@@ -90,7 +141,7 @@ describe('TokenService', () => {
       await expect(tokens.rotateRefreshToken('made-up')).rejects.toMatchObject({ status: 401 });
       await expect(tokens.rotateRefreshToken(undefined)).rejects.toMatchObject({ status: 401 });
 
-      const shortLived = new TokenService(repo, { ...OPTIONS, refreshTokenTtlDays: -1 });
+      const shortLived = new TokenService(repo, redis, { ...OPTIONS, refreshTokenTtlDays: -1 });
       const { token } = await shortLived.issueRefreshToken('user-1');
       await expect(shortLived.rotateRefreshToken(token)).rejects.toMatchObject({ detail: 'Refresh token expired' });
     });

@@ -9,6 +9,7 @@ function fakeRes() {
   const res = {};
   res.status = vi.fn(() => res);
   res.location = vi.fn(() => res);
+  res.setHeader = vi.fn(() => res);
   res.json = vi.fn(() => res);
   res.end = vi.fn(() => res);
   return res;
@@ -43,12 +44,13 @@ describe('UsersController', () => {
   });
 
   it('getById passes the route param to the service', async () => {
-    service.getById.mockResolvedValue({ id: 'u1' });
+    service.getById.mockResolvedValue({ id: 'u1', _cache: 'HIT' });
     const res = fakeRes();
 
     await controller.getById({ params: { id: 'u1' } }, res);
 
     expect(service.getById).toHaveBeenCalledWith('u1');
+    expect(res.setHeader).toHaveBeenCalledWith('X-Cache', 'HIT');
     expect(res.json).toHaveBeenCalledWith({ data: { id: 'u1' } });
   });
 
