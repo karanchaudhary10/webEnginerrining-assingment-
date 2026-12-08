@@ -12,7 +12,6 @@ export function createAuthenticate(tokenService) {
 
     try {
       const user = tokenService.verifyAccessToken(token);
-console.log('AUTH USER:', user);
       if (await tokenService.isAccessTokenDenied(user.jti)) {
         throw unauthorized('Access token revoked');
       }

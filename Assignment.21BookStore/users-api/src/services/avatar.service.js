@@ -7,8 +7,9 @@ export const DIRECT_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const keyFor = (userId, version, name) => `avatars/${userId}/${version}-${name}.webp`;
 
 export class AvatarService {
-  constructor(usersService, imageService, storage, { maxBytes }) {
-    this.users = usersService;
+  constructor(usersQueryService, usersCommandService, imageService, storage, { maxBytes }) {
+    this.queries = usersQueryService;
+    this.commands = usersCommandService;
     this.images = imageService;
     this.storage = storage;
     this.maxBytes = maxBytes;
@@ -16,7 +17,7 @@ export class AvatarService {
 
   // Process an image buffer, store 3 WebP sizes, point the user at them, delete the old ones.
   async setAvatar(userId, buffer) {
-    const before = await this.users.getById(userId); // 404 if the user doesn't exist
+    const before = await this.queries.getById(userId); // 404 if the user doesn't exist
     const variants = await this.images.createAvatarVariants(buffer);
 
     // A new random "version" per upload gives new URLs, so browsers/CDNs never show a stale image.
@@ -26,15 +27,15 @@ export class AvatarService {
       avatar[variant.name] = await this.storage.put(keyFor(userId, version, variant.name), variant.buffer, variant.contentType);
     }
 
-    const user = await this.users.setAvatar(userId, avatar);
+    const user = await this.commands.setAvatar(userId, avatar);
     if (before.avatar) await this.#deleteFiles(userId, before.avatar.version);
     return user;
   }
 
   async removeAvatar(userId) {
-    const user = await this.users.getById(userId);
+    const user = await this.queries.getById(userId);
     if (user.avatar) await this.#deleteFiles(userId, user.avatar.version);
-    return this.users.setAvatar(userId, null);
+    return this.commands.setAvatar(userId, null);
   }
 
   // ── Direct-to-S3 uploads with presigned URLs ──

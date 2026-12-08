@@ -1,7 +1,8 @@
 // Orchestrates login flows. Knows nothing about HTTP or cookies (that's the controller's job).
 export class AuthService {
-  constructor(usersService, tokenService) {
+  constructor(usersService, tokenService, usersCommandService = usersService) {
     this.users = usersService;
+    this.commands = usersCommandService;
     this.tokens = tokenService;
   }
 
@@ -11,7 +12,7 @@ export class AuthService {
   }
 
   async register(data) {
-    return this.#session(await this.users.create(data)); // always role "customer"
+    return this.#session(await this.commands.create(data)); // always role "customer"
   }
 
   async login(email, password) {
@@ -19,7 +20,7 @@ export class AuthService {
   }
 
   async loginWithGithub(profile) {
-    return this.#session(await this.users.findOrCreateFromGithub(profile));
+    return this.#session(await this.commands.findOrCreateFromGithub(profile));
   }
 
   async refresh(refreshToken) {
@@ -34,7 +35,7 @@ async logout({ refreshToken, accessToken }) {
 }
 
   async changePassword(userId, currentPassword, newPassword) {
-    await this.users.changePassword(userId, currentPassword, newPassword);
+    await this.commands.changePassword(userId, currentPassword, newPassword);
     await this.tokens.revokeAllForUser(userId); // log out every device
   }
 }

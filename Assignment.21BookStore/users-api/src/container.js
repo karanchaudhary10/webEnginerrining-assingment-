@@ -28,6 +28,10 @@ import { UsersService } from "./services/users.service.js";
 
 import { LocalDiskStorage } from "./storage/local-disk.storage.js";
 import { S3Storage } from "./storage/s3.storage.js";
+import { UserCache } from './cache/user-cache.js';
+import { UsersQueryService } from './cqrs/users-query.service.js';
+import { UsersCommandService } from './cqrs/users-command.service.js';
+import { EventStore } from './events/event-store.js';
 // import { Redis } from 'ioredis';
 
 function createStorage(uploads) {
@@ -61,6 +65,17 @@ export function createContainer(overrides = {}) {
       verify: overrides.verifyPassword,
     });
 
+  const userCache =
+    overrides.userCache ??
+    new UserCache(redis, { ttlSeconds: config.cacheUserTtlSeconds });
+  const eventStore = overrides.eventStore ?? new EventStore(prisma);
+  const usersQueryService =
+    overrides.usersQueryService ??
+    new UsersQueryService(usersRepository, userCache, usersService);
+  const usersCommandService =
+    overrides.usersCommandService ??
+    new UsersCommandService(usersService, eventStore, userCache, usersRepository);
+
   const tokenService =
     overrides.tokenService ??
     new TokenService(refreshTokensRepository, redis, {
@@ -68,7 +83,11 @@ export function createContainer(overrides = {}) {
       ...overrides.auth,
     });
 
-  const authService = new AuthService(usersService, tokenService);
+  const authService = new AuthService(
+    usersService,
+    tokenService,
+    usersCommandService,
+  );
 
   const githubClient = new GithubOAuthClient(
     {
@@ -88,7 +107,8 @@ export function createContainer(overrides = {}) {
   const storage = overrides.storage ?? createStorage(uploads);
 
   const avatarService = new AvatarService(
-    usersService,
+    usersQueryService,
+    usersCommandService,
     new ImageService(),
     storage,
     {
@@ -109,6 +129,10 @@ export function createContainer(overrides = {}) {
     usersRepository,
     refreshTokensRepository,
 
+    userCache,
+    eventStore,
+    usersQueryService,
+    usersCommandService,
     usersService,
     tokenService,
     authService,
@@ -116,7 +140,11 @@ export function createContainer(overrides = {}) {
 
     authenticate: createAuthenticate(tokenService),
 
-    usersController: new UsersController(usersService),
+    usersController: new UsersController(
+      usersQueryService,
+      usersCommandService,
+      eventStore,
+    ),
 
     authController: new AuthController(authService, usersService, githubClient),
 

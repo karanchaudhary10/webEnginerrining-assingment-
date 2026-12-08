@@ -10,7 +10,7 @@ const container = createContainer();
 // Do not run migrations automatically on every app startup.
 
 await bootstrapAdmin(
-  container.usersService,
+  container.usersCommandService,
   config.admin,
 );
 
